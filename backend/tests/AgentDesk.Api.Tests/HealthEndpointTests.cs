@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
+using AgentDesk.Api.Tests.Infrastructure;
 
 namespace AgentDesk.Api.Tests;
 
-public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthEndpointTests(AgentDeskApiFactory factory)
+    : IClassFixture<AgentDeskApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

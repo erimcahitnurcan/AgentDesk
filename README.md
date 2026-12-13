@@ -11,8 +11,8 @@ Task management app with a Claude-powered assistant that proposes task actions
 
 ## Roadmap
 - [x] Phase 1 – Project setup, health endpoint, CORS, CI
-- [ ] Phase 2 – Task domain model, EF Core + SQLite, CRUD API
-- [ ] Phase 3 – Priority, status, due dates, filtering + tests
+- [x] Phase 2 – Task domain model, EF Core + SQLite, CRUD API
+- [ ] Phase 3 – Filtering by status/priority/due date, search, sorting + tests
 - [ ] Phase 4 – Dashboard UI (sidebar, Kanban/list, filters)
 - [ ] Phase 5 – AI assistant panel (mock mode, then Claude)
 - [ ] Phase 6 – AI action proposals with user approval, audit log
@@ -41,6 +41,24 @@ npm run dev
 App: http://localhost:3000
 
 In VS Code you can also run the task **dev: all** (Terminal → Run Task) to start both.
+
+## API
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/api/health` | Service status and AI mode |
+| GET | `/api/tasks?page=1&pageSize=50` | Paged task list (`pageSize` max 100) |
+| GET | `/api/tasks/{id}` | Single task |
+| POST | `/api/tasks` | Create a task (`201` + `Location`) |
+| PUT | `/api/tasks/{id}` | Replace a task's editable fields (omitted optional fields are cleared) |
+| DELETE | `/api/tasks/{id}` | Delete a task (`204`) |
+
+Task fields: `title` (required, ≤ 200), `description` (≤ 4000), `status`
+(`Backlog` · `Todo` · `InProgress` · `Done` · `Cancelled`), `priority`
+(`None` · `Low` · `Medium` · `High` · `Urgent`), `dueDate` (`YYYY-MM-DD`).
+Errors use RFC 7807 Problem Details. Example requests: `backend/src/AgentDesk.Api/AgentDesk.Api.http`.
+
+In Development the SQLite database (`agentdesk.db`) is created and migrated automatically on startup.
 
 ## Secrets
 API keys are **never** stored in source code. Locally they live in .NET User Secrets;
