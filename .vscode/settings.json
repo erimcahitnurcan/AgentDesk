@@ -1,0 +1,9 @@
+{
+  "dotnet.defaultSolution": "backend/AgentDesk.slnx",
+  "eslint.workingDirectories": ["frontend"],
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    "**/.next": true
+  }
+}
