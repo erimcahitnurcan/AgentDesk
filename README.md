@@ -12,7 +12,7 @@ Task management app with a Claude-powered assistant that proposes task actions
 ## Roadmap
 - [x] Phase 1 – Project setup, health endpoint, CORS, CI
 - [x] Phase 2 – Task domain model, EF Core + SQLite, CRUD API
-- [ ] Phase 3 – Filtering by status/priority/due date, search, sorting + tests
+- [x] Phase 3 – Filtering by status/priority/due date, search, sorting + tests
 - [ ] Phase 4 – Dashboard UI (sidebar, Kanban/list, filters)
 - [ ] Phase 5 – AI assistant panel (mock mode, then Claude)
 - [ ] Phase 6 – AI action proposals with user approval, audit log
@@ -56,6 +56,20 @@ In VS Code you can also run the task **dev: all** (Terminal → Run Task) to sta
 Task fields: `title` (required, ≤ 200), `description` (≤ 4000), `status`
 (`Backlog` · `Todo` · `InProgress` · `Done` · `Cancelled`), `priority`
 (`None` · `Low` · `Medium` · `High` · `Urgent`), `dueDate` (`YYYY-MM-DD`).
+### Filtering, search and sorting (`GET /api/tasks`)
+
+| Parameter | Example | Notes |
+|---|---|---|
+| `status` | `status=Todo&status=InProgress` | Repeat for OR |
+| `priority` | `priority=High&priority=Urgent` | Repeat for OR |
+| `dueFrom`, `dueTo` | `dueFrom=2026-12-01&dueTo=2026-12-31` | Inclusive; tasks without a due date are excluded |
+| `overdue` | `overdue=true` | Past due and not `Done`/`Cancelled` |
+| `search` | `search=redesign` | Title + description, case-insensitive, ≤ 100 chars |
+| `sortBy` | `CreatedAt` (default) · `UpdatedAt` · `DueDate` · `Priority` · `Title` | Due date: tasks without one go last |
+| `sortDir` | `Desc` (default) · `Asc` | |
+
+Different filters combine with AND. Unknown values return `400`.
+
 Errors use RFC 7807 Problem Details. Example requests: `backend/src/AgentDesk.Api/AgentDesk.Api.http`.
 
 In Development the SQLite database (`agentdesk.db`) is created and migrated automatically on startup.
