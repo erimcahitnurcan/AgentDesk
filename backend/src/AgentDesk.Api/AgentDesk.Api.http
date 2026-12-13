@@ -3,3 +3,48 @@
 ### Health check
 GET {{baseUrl}}/api/health
 Accept: application/json
+
+### List tasks (paged, max pageSize = 100)
+GET {{baseUrl}}/api/tasks?page=1&pageSize=20
+Accept: application/json
+
+### Create a task
+# @name created
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "Design empty state illustrations",
+  "description": "For the dashboard",
+  "status": "Todo",
+  "priority": "High",
+  "dueDate": "2026-12-22"
+}
+
+### Get the task created above
+GET {{baseUrl}}/api/tasks/{{created.response.body.id}}
+Accept: application/json
+
+### Update (full replace)
+PUT {{baseUrl}}/api/tasks/{{created.response.body.id}}
+Content-Type: application/json
+
+{
+  "title": "Design empty state illustrations",
+  "description": "For the dashboard and the wiki",
+  "status": "InProgress",
+  "priority": "Urgent",
+  "dueDate": "2026-12-20"
+}
+
+### Delete
+DELETE {{baseUrl}}/api/tasks/{{created.response.body.id}}
+
+### Validation error example (blank title, unknown status) -> 400
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "  ",
+  "status": "Whatever"
+}
