@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using AgentDesk.Api.Contracts;
 using AgentDesk.Api.Data;
 using AgentDesk.Api.Domain;
@@ -13,11 +14,10 @@ public sealed class TaskService(AppDbContext db, TimeProvider clock)
 {
     public async Task<PagedResponse<TaskResponse>> ListAsync(ListTasksQuery query, CancellationToken ct)
     {
-        var tasks = db.Tasks.AsNoTracking();
+        var tasks = ApplyFilters(db.Tasks.AsNoTracking(), query);
 
         var totalCount = await tasks.CountAsync(ct);
-        var items = await tasks
-            .OrderBy(t => t.Id)
+        var items = await ApplySort(tasks, query.SortBy, query.SortDir)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(t => TaskResponse.From(t))
@@ -75,6 +75,97 @@ public sealed class TaskService(AppDbContext db, TimeProvider clock)
         var deleted = await db.Tasks.Where(t => t.Id == id).ExecuteDeleteAsync(ct);
         return deleted > 0;
     }
+
+    private IQueryable<TaskItem> ApplyFilters(IQueryable<TaskItem> tasks, ListTasksQuery query)
+    {
+        if (query.Status is { Length: > 0 } statuses)
+        {
+            tasks = tasks.Where(t => statuses.Contains(t.Status));
+        }
+
+        if (query.Priority is { Length: > 0 } priorities)
+        {
+            tasks = tasks.Where(t => priorities.Contains(t.Priority));
+        }
+
+        if (query.DueFrom is { } dueFrom)
+        {
+            tasks = tasks.Where(t => t.DueDate >= dueFrom);
+        }
+
+        if (query.DueTo is { } dueTo)
+        {
+            tasks = tasks.Where(t => t.DueDate <= dueTo);
+        }
+
+        if (query.Overdue)
+        {
+            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            tasks = tasks.Where(t =>
+                t.DueDate < today &&
+                t.Status != TaskItemStatus.Done &&
+                t.Status != TaskItemStatus.Cancelled);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            // Parameterized LIKE with %, _ and \ escaped, so user input is matched literally.
+            var pattern = $"%{EscapeLikePattern(query.Search.Trim())}%";
+            tasks = tasks.Where(t =>
+                EF.Functions.Like(t.Title, pattern, LikeEscape) ||
+                (t.Description != null && EF.Functions.Like(t.Description, pattern, LikeEscape)));
+        }
+
+        return tasks;
+    }
+
+    private static IQueryable<TaskItem> ApplySort(
+        IQueryable<TaskItem> tasks, TaskSortField sortBy, SortDirection direction)
+    {
+        var desc = direction == SortDirection.Desc;
+
+        IOrderedQueryable<TaskItem> ordered = sortBy switch
+        {
+            TaskSortField.UpdatedAt => desc
+                ? tasks.OrderByDescending(t => t.UpdatedAtUtc)
+                : tasks.OrderBy(t => t.UpdatedAtUtc),
+
+            // Tasks without a due date always go last, whatever the direction.
+            TaskSortField.DueDate => desc
+                ? tasks.OrderBy(t => t.DueDate == null).ThenByDescending(t => t.DueDate)
+                : tasks.OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate),
+
+            // Priority is stored as text, so rank it explicitly instead of sorting alphabetically.
+            TaskSortField.Priority => desc
+                ? tasks.OrderByDescending(PriorityRank)
+                : tasks.OrderBy(PriorityRank),
+
+            TaskSortField.Title => desc
+                ? tasks.OrderByDescending(t => EF.Functions.Collate(t.Title, "NOCASE"))
+                : tasks.OrderBy(t => EF.Functions.Collate(t.Title, "NOCASE")),
+
+            _ => desc
+                ? tasks.OrderByDescending(t => t.CreatedAtUtc)
+                : tasks.OrderBy(t => t.CreatedAtUtc),
+        };
+
+        // Stable tie-breaker so paging never shows the same task twice.
+        return desc ? ordered.ThenByDescending(t => t.Id) : ordered.ThenBy(t => t.Id);
+    }
+
+    private const string LikeEscape = "\\";
+
+    private static string EscapeLikePattern(string value) => value
+        .Replace(LikeEscape, LikeEscape + LikeEscape)
+        .Replace("%", LikeEscape + "%")
+        .Replace("_", LikeEscape + "_");
+
+    // An expression (not a method) so EF Core can translate it into a SQL CASE.
+    private static readonly Expression<Func<TaskItem, int>> PriorityRank = t =>
+        t.Priority == TaskPriority.Urgent ? 4 :
+        t.Priority == TaskPriority.High ? 3 :
+        t.Priority == TaskPriority.Medium ? 2 :
+        t.Priority == TaskPriority.Low ? 1 : 0;
 
     private static string? NormalizeDescription(string? description) =>
         string.IsNullOrWhiteSpace(description) ? null : description.Trim();

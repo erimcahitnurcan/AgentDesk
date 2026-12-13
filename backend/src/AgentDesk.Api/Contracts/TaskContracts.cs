@@ -40,15 +40,66 @@ public sealed record UpdateTaskRequest
     public DateOnly? DueDate { get; init; }
 }
 
-public sealed record ListTasksQuery
+/// <summary>
+/// Query string for GET /api/tasks. Every field is optional; filters combine with AND,
+/// multiple values of one filter (status=Todo&amp;status=Done) combine with OR.
+/// </summary>
+public sealed record ListTasksQuery : IValidatableObject
 {
     public const int MaxPageSize = 100;
+    public const int MaxSearchLength = 100;
 
     [Range(1, int.MaxValue)]
     public int Page { get; init; } = 1;
 
     [Range(1, MaxPageSize)]
     public int PageSize { get; init; } = 50;
+
+    public TaskItemStatus[]? Status { get; init; }
+
+    public TaskPriority[]? Priority { get; init; }
+
+    /// <summary>Inclusive lower bound on due date.</summary>
+    public DateOnly? DueFrom { get; init; }
+
+    /// <summary>Inclusive upper bound on due date.</summary>
+    public DateOnly? DueTo { get; init; }
+
+    /// <summary>Only tasks past their due date that are not Done or Cancelled.</summary>
+    public bool Overdue { get; init; }
+
+    /// <summary>Case-insensitive text search in title and description.</summary>
+    [StringLength(MaxSearchLength)]
+    public string? Search { get; init; }
+
+    /// <summary>Allowlisted sort fields; anything else is rejected by model binding.</summary>
+    public TaskSortField SortBy { get; init; } = TaskSortField.CreatedAt;
+
+    public SortDirection SortDir { get; init; } = SortDirection.Desc;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (DueFrom is not null && DueTo is not null && DueFrom > DueTo)
+        {
+            yield return new ValidationResult(
+                "dueFrom must be on or before dueTo.", [nameof(DueFrom), nameof(DueTo)]);
+        }
+    }
+}
+
+public enum TaskSortField
+{
+    CreatedAt,
+    UpdatedAt,
+    DueDate,
+    Priority,
+    Title,
+}
+
+public enum SortDirection
+{
+    Asc,
+    Desc,
 }
 
 public sealed record TaskResponse(

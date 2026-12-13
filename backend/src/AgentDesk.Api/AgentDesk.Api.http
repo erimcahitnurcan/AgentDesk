@@ -8,6 +8,18 @@ Accept: application/json
 GET {{baseUrl}}/api/tasks?page=1&pageSize=20
 Accept: application/json
 
+### Filter: open work, most important first
+GET {{baseUrl}}/api/tasks?status=Todo&status=InProgress&sortBy=Priority&sortDir=Desc
+Accept: application/json
+
+### Filter: overdue tasks
+GET {{baseUrl}}/api/tasks?overdue=true&sortBy=DueDate&sortDir=Asc
+Accept: application/json
+
+### Search + due date range
+GET {{baseUrl}}/api/tasks?search=redesign&dueFrom=2026-12-01&dueTo=2026-12-31
+Accept: application/json
+
 ### Create a task
 # @name created
 POST {{baseUrl}}/api/tasks
