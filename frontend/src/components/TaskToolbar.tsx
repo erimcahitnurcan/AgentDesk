@@ -8,6 +8,7 @@ import {
   STATUS_LABELS,
   TASK_PRIORITIES,
   TASK_STATUSES,
+  hasActiveFilters,
   type TaskFilters,
 } from "@/lib/tasks";
 import { PriorityIcon, StatusIcon } from "@/components/TaskIcons";
@@ -21,6 +22,8 @@ type Props = {
   onFiltersChange: (filters: TaskFilters) => void;
   searchText: string;
   onSearchTextChange: (text: string) => void;
+  /** Clears search and filters, keeping the sort order. */
+  onClearFilters: () => void;
   totalCount: number;
   onAdd: () => void;
   assistantOpen: boolean;
@@ -39,22 +42,19 @@ export function TaskToolbar({
   onFiltersChange,
   searchText,
   onSearchTextChange,
+  onClearFilters,
   totalCount,
   onAdd,
   assistantOpen,
   onToggleAssistant,
 }: Props) {
-  const hasFilters =
-    (filters.status?.length ?? 0) > 0 ||
-    (filters.priority?.length ?? 0) > 0 ||
-    filters.overdue ||
-    searchText.trim().length > 0;
+  const hasFilters = hasActiveFilters(filters, searchText);
 
   return (
     <div className="border-b border-zinc-200 bg-white">
       {/* Title row */}
       <div className="flex h-14 items-center gap-3 px-4">
-        <h1 className="text-sm font-semibold">Work items</h1>
+        <h1 className="whitespace-nowrap text-sm font-semibold">Work items</h1>
         <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">{totalCount}</span>
 
         <div className="ml-auto flex items-center gap-2">
@@ -71,30 +71,32 @@ export function TaskToolbar({
             type="button"
             onClick={onToggleAssistant}
             aria-pressed={assistantOpen}
-            className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+            aria-label="AI assistant"
+            className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-2 text-sm sm:px-3 ${
               assistantOpen
                 ? "border-violet-300 bg-violet-50 text-violet-700"
                 : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
             }`}
           >
             <Sparkles size={16} />
-            AI assistant
+            <span className="hidden sm:inline">AI assistant</span>
           </button>
 
           <button
             type="button"
             onClick={onAdd}
-            className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700"
+            aria-label="Add work item"
+            className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-2.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 sm:px-3.5"
           >
             <Plus size={16} />
-            Add work item
+            <span className="hidden sm:inline">Add work item</span>
           </button>
         </div>
       </div>
 
       {/* Filter row */}
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
-        <label className="relative">
+        <label className="relative w-full sm:w-auto">
           <span className="sr-only">Search work items</span>
           <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
           <input
@@ -103,7 +105,7 @@ export function TaskToolbar({
             maxLength={100}
             onChange={(event) => onSearchTextChange(event.target.value)}
             placeholder="Search…"
-            className="h-8 w-56 rounded-md border border-zinc-200 pl-8 pr-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            className="h-8 w-full rounded-md sm:w-56 border border-zinc-200 pl-8 pr-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
           />
         </label>
 
@@ -174,10 +176,7 @@ export function TaskToolbar({
         {hasFilters && (
           <button
             type="button"
-            onClick={() => {
-              onSearchTextChange("");
-              onFiltersChange({ sortBy: filters.sortBy, sortDir: filters.sortDir });
-            }}
+            onClick={onClearFilters}
             className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-sm text-zinc-500 hover:bg-zinc-100"
           >
             <X size={14} />
@@ -205,12 +204,13 @@ function ViewButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      aria-label={label}
       className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm ${
         active ? "bg-zinc-100 font-medium text-zinc-900" : "text-zinc-500 hover:text-zinc-800"
       }`}
     >
       {children}
-      {label}
+      <span className="hidden sm:inline">{label}</span>
     </button>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "@/lib/api";
 import {
+  hasActiveFilters,
   buildTaskQuery,
   formatDueDate,
   groupByStatus,
@@ -106,5 +107,19 @@ describe("formatDueDate", () => {
 describe("taskKey", () => {
   it("prefixes the id like a work item key", () => {
     expect(taskKey(42)).toBe("AD-42");
+  });
+});
+
+describe("hasActiveFilters", () => {
+  it("ignores sorting, which only reorders", () => {
+    expect(hasActiveFilters({ sortBy: "Priority", sortDir: "Asc" }, "")).toBe(false);
+  });
+
+  it("counts search text, priority, status and overdue", () => {
+    expect(hasActiveFilters({}, "  login ")).toBe(true);
+    expect(hasActiveFilters({}, "   ")).toBe(false);
+    expect(hasActiveFilters({ priority: ["High"] }, "")).toBe(true);
+    expect(hasActiveFilters({ status: [] }, "")).toBe(false);
+    expect(hasActiveFilters({ overdue: true }, "")).toBe(true);
   });
 });

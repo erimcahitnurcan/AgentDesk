@@ -95,6 +95,38 @@ export function Sidebar({ onNewTask }: Props) {
   );
 }
 
+/** Top bar for small screens, where the sidebar is hidden: logo and the project links. */
+export function MobileNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label="Project"
+      className="flex h-11 shrink-0 items-center gap-1 border-b border-zinc-200 bg-zinc-50 px-3 md:hidden"
+    >
+      <div className="mr-2 flex h-6 w-6 items-center justify-center rounded-md bg-zinc-900 text-xs font-semibold text-white">
+        A
+      </div>
+      {links.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href;
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${
+              active ? "bg-zinc-200/70 font-medium text-zinc-900" : "text-zinc-600"
+            }`}
+          >
+            <Icon size={15} />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 function ApiStatus() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [failed, setFailed] = useState(false);

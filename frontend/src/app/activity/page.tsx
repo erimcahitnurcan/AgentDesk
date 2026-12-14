@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LoaderCircle, Pencil, Plus, RefreshCw, Sparkles, Trash } from "lucide-react";
 import { listAudit, type AuditEntry } from "@/lib/api";
 import { auditSummary, changeText } from "@/lib/audit";
-import { Sidebar } from "@/components/Sidebar";
+import { MobileNav, Sidebar } from "@/components/Sidebar";
 
 const PAGE_SIZE = 50;
 
@@ -65,6 +65,7 @@ export default function ActivityPage() {
       <Sidebar />
 
       <main className="flex min-w-0 flex-1 flex-col">
+        <MobileNav />
         <header className="flex h-14 items-center gap-3 border-b border-zinc-200 px-4">
           <h1 className="text-sm font-semibold">Activity</h1>
           <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">{total}</span>
