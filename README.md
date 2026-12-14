@@ -214,6 +214,10 @@ $env:Ai__Mode = "Anthropic"; dotnet run --launch-profile http
 
 If `Ai:Mode` is `Anthropic` and no key is set, the API refuses to start with a clear message.
 
+> **Status of Claude mode.** Claude mode is implemented, but it has not been tested with a live key (API usage is
+> paid). The demo, the screenshots and all automated tests run in Mock mode; tests never call the real API.
+> The safety rules below do not depend on the model behaving well: any change still needs your approval.
+
 **Security model.** Prompt instructions are not a security boundary, so the limits are enforced in code:
 - Claude gets read tools (`search_tasks`, `get_board_stats`) and **propose** tools (`propose_create_task`,
   `propose_update_task`, `propose_delete_task`). No tool changes a task: a proposal is stored as *Pending* and is
