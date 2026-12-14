@@ -23,6 +23,8 @@ type Props = {
   onSearchTextChange: (text: string) => void;
   totalCount: number;
   onAdd: () => void;
+  assistantOpen: boolean;
+  onToggleAssistant: () => void;
 };
 
 function toggle<T>(values: T[] | undefined, value: T): T[] {
@@ -39,6 +41,8 @@ export function TaskToolbar({
   onSearchTextChange,
   totalCount,
   onAdd,
+  assistantOpen,
+  onToggleAssistant,
 }: Props) {
   const hasFilters =
     (filters.status?.length ?? 0) > 0 ||
@@ -65,9 +69,13 @@ export function TaskToolbar({
 
           <button
             type="button"
-            disabled
-            title="The AI assistant arrives in Phase 5"
-            className="hidden items-center gap-1.5 rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-400 sm:inline-flex"
+            onClick={onToggleAssistant}
+            aria-pressed={assistantOpen}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs ${
+              assistantOpen
+                ? "border-violet-300 bg-violet-50 text-violet-700"
+                : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+            }`}
           >
             <Sparkles size={13} />
             AI assistant

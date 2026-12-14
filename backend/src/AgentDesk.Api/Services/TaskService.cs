@@ -12,6 +12,30 @@ namespace AgentDesk.Api.Services;
 /// </summary>
 public sealed class TaskService(AppDbContext db, TimeProvider clock)
 {
+    public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+
+    public async Task<BoardStats> GetStatsAsync(CancellationToken ct)
+    {
+        var today = Today;
+        var weekEnd = today.AddDays(7);
+
+        var counts = await db.Tasks.AsNoTracking()
+            .GroupBy(t => t.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        var open = db.Tasks.AsNoTracking()
+            .Where(t => t.Status != TaskItemStatus.Done && t.Status != TaskItemStatus.Cancelled);
+        var overdue = await open.CountAsync(t => t.DueDate < today, ct);
+        var dueThisWeek = await open.CountAsync(t => t.DueDate >= today && t.DueDate <= weekEnd, ct);
+
+        var byStatus = Enum.GetValues<TaskItemStatus>().ToDictionary(
+            s => s.ToString(),
+            s => counts.FirstOrDefault(c => c.Status == s)?.Count ?? 0);
+
+        return new BoardStats(byStatus.Values.Sum(), byStatus, overdue, dueThisWeek, today);
+    }
+
     public async Task<PagedResponse<TaskResponse>> ListAsync(ListTasksQuery query, CancellationToken ct)
     {
         var tasks = ApplyFilters(db.Tasks.AsNoTracking(), query);
@@ -100,7 +124,7 @@ public sealed class TaskService(AppDbContext db, TimeProvider clock)
 
         if (query.Overdue)
         {
-            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            var today = Today;
             tasks = tasks.Where(t =>
                 t.DueDate < today &&
                 t.Status != TaskItemStatus.Done &&

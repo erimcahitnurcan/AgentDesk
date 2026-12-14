@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { LoaderCircle, RefreshCw } from "lucide-react";
-import { updateTask, type Task, type TaskInput, type TaskStatus } from "@/lib/api";
+import { getTask, updateTask, type Task, type TaskInput, type TaskStatus } from "@/lib/api";
 import { buildTaskQuery, EMPTY_TASK_INPUT, toTaskInput, type TaskFilters } from "@/lib/tasks";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useTasks } from "@/hooks/useTasks";
@@ -11,6 +11,7 @@ import { TaskToolbar, type ViewMode } from "@/components/TaskToolbar";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { TaskList } from "@/components/TaskList";
 import { TaskDialog } from "@/components/TaskDialog";
+import { AssistantPanel } from "@/components/AssistantPanel";
 
 /** The API caps a page at 100; the board shows one page. */
 const PAGE_SIZE = 100;
@@ -27,6 +28,7 @@ export default function WorkItemsPage() {
   const [dialog, setDialog] = useState<DialogState>({ kind: "closed" });
   const [dialogKey, setDialogKey] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const search = useDebouncedValue(searchText);
   // Status filtering only applies to the list view; the board shows statuses as columns.
@@ -46,6 +48,20 @@ export default function WorkItemsPage() {
   function openEdit(task: Task) {
     setDialogKey((k) => k + 1);
     setDialog({ kind: "edit", task });
+  }
+
+  /** Opens a task the assistant referenced; it may be outside the current filters. */
+  async function openTaskById(id: number) {
+    const loaded = tasks.find((t) => t.id === id);
+    if (loaded) {
+      openEdit(loaded);
+      return;
+    }
+    try {
+      openEdit(await getTask(id));
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not open the work item.");
+    }
   }
 
   async function moveTask(task: Task, status: TaskStatus) {
@@ -73,6 +89,8 @@ export default function WorkItemsPage() {
           onSearchTextChange={setSearchText}
           totalCount={totalCount}
           onAdd={() => openCreate()}
+          assistantOpen={assistantOpen}
+          onToggleAssistant={() => setAssistantOpen((open) => !open)}
         />
 
         {notice && (
@@ -116,6 +134,10 @@ export default function WorkItemsPage() {
           )}
         </div>
       </main>
+
+      {assistantOpen && (
+        <AssistantPanel onClose={() => setAssistantOpen(false)} onOpenTask={(id) => void openTaskById(id)} />
+      )}
 
       {dialog.kind !== "closed" && (
         <TaskDialog
