@@ -1,72 +1,138 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getHealth, type HealthResponse } from "@/lib/api";
+import { useState } from "react";
+import { LoaderCircle, RefreshCw } from "lucide-react";
+import { updateTask, type Task, type TaskInput, type TaskStatus } from "@/lib/api";
+import { buildTaskQuery, EMPTY_TASK_INPUT, toTaskInput, type TaskFilters } from "@/lib/tasks";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useTasks } from "@/hooks/useTasks";
+import { Sidebar } from "@/components/Sidebar";
+import { TaskToolbar, type ViewMode } from "@/components/TaskToolbar";
+import { KanbanBoard } from "@/components/KanbanBoard";
+import { TaskList } from "@/components/TaskList";
+import { TaskDialog } from "@/components/TaskDialog";
 
-type State =
-  | { kind: "loading" }
-  | { kind: "ok"; data: HealthResponse }
-  | { kind: "error"; message: string };
+/** The API caps a page at 100; the board shows one page. */
+const PAGE_SIZE = 100;
 
-export default function Home() {
-  const [state, setState] = useState<State>({ kind: "loading" });
+type DialogState =
+  | { kind: "closed" }
+  | { kind: "create"; initial: TaskInput }
+  | { kind: "edit"; task: Task };
 
-  useEffect(() => {
-    const controller = new AbortController();
+export default function WorkItemsPage() {
+  const [view, setView] = useState<ViewMode>("kanban");
+  const [filters, setFilters] = useState<TaskFilters>({ sortBy: "CreatedAt", sortDir: "Desc" });
+  const [searchText, setSearchText] = useState("");
+  const [dialog, setDialog] = useState<DialogState>({ kind: "closed" });
+  const [dialogKey, setDialogKey] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
 
-    getHealth(controller.signal)
-      .then((data) => setState({ kind: "ok", data }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setState({
-          kind: "error",
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
-      });
+  const search = useDebouncedValue(searchText);
+  // Status filtering only applies to the list view; the board shows statuses as columns.
+  const query = buildTaskQuery({
+    ...filters,
+    status: view === "list" ? filters.status : undefined,
+    search,
+    pageSize: PAGE_SIZE,
+  });
+  const { tasks, totalCount, loading, error, reload, replaceLocally } = useTasks(query);
 
-    return () => controller.abort();
-  }, []);
+  function openCreate(status: TaskStatus = "Backlog") {
+    setDialogKey((k) => k + 1);
+    setDialog({ kind: "create", initial: { ...EMPTY_TASK_INPUT, status } });
+  }
+
+  function openEdit(task: Task) {
+    setDialogKey((k) => k + 1);
+    setDialog({ kind: "edit", task });
+  }
+
+  async function moveTask(task: Task, status: TaskStatus) {
+    replaceLocally({ ...task, status });
+    try {
+      await updateTask(task.id, { ...toTaskInput(task), status });
+      reload();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not move the work item.");
+      reload();
+    }
+  }
 
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <section className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-900 text-sm font-semibold text-white">
-            A
+    <div className="flex h-screen bg-white text-zinc-900">
+      <Sidebar onNewTask={() => openCreate()} />
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        <TaskToolbar
+          view={view}
+          onViewChange={setView}
+          filters={filters}
+          onFiltersChange={setFilters}
+          searchText={searchText}
+          onSearchTextChange={setSearchText}
+          totalCount={totalCount}
+          onAdd={() => openCreate()}
+        />
+
+        {notice && (
+          <div role="alert" className="flex items-center gap-3 border-b border-red-100 bg-red-50 px-4 py-2 text-sm text-red-700">
+            {notice}
+            <button type="button" onClick={() => setNotice(null)} className="ml-auto text-xs underline">
+              Dismiss
+            </button>
           </div>
-          <h1 className="text-lg font-semibold">AgentDesk</h1>
+        )}
+
+        <div className="relative min-h-0 flex-1 overflow-auto bg-zinc-50/60">
+          {error ? (
+            <div className="m-8 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+              <p className="font-medium">Could not load work items.</p>
+              <p className="mt-1">{error}</p>
+              <button
+                type="button"
+                onClick={reload}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs hover:bg-red-100"
+              >
+                <RefreshCw size={12} />
+                Retry
+              </button>
+            </div>
+          ) : loading ? (
+            <div className="flex h-full items-center justify-center gap-2 text-sm text-zinc-500">
+              <LoaderCircle size={16} className="animate-spin" />
+              Loading work items…
+            </div>
+          ) : view === "kanban" ? (
+            <KanbanBoard tasks={tasks} onOpen={openEdit} onCreateIn={openCreate} onMove={moveTask} />
+          ) : (
+            <TaskList tasks={tasks} onOpen={openEdit} />
+          )}
+
+          {!loading && !error && totalCount > tasks.length && (
+            <p className="px-4 pb-4 text-xs text-zinc-500">
+              Showing the first {tasks.length} of {totalCount} work items. Narrow the filters to see the rest.
+            </p>
+          )}
         </div>
+      </main>
 
-        <p className="mb-4 text-sm text-zinc-500">Phase 1 · System status</p>
-
-        {state.kind === "loading" && (
-          <p className="text-sm text-zinc-500">Checking API…</p>
-        )}
-
-        {state.kind === "error" && (
-          <div role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">
-            API unreachable: {state.message}
-          </div>
-        )}
-
-        {state.kind === "ok" && (
-          <dl className="grid grid-cols-2 gap-y-2 text-sm">
-            <dt className="text-zinc-500">API</dt>
-            <dd className="flex items-center gap-2 font-medium text-emerald-700">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              {state.data.status}
-            </dd>
-            <dt className="text-zinc-500">Environment</dt>
-            <dd className="font-medium">{state.data.environment}</dd>
-            <dt className="text-zinc-500">AI mode</dt>
-            <dd className="font-medium">{state.data.aiMode}</dd>
-            <dt className="text-zinc-500">Checked at</dt>
-            <dd className="font-mono text-xs">
-              {new Date(state.data.timestampUtc).toLocaleTimeString()}
-            </dd>
-          </dl>
-        )}
-      </section>
-    </main>
+      {dialog.kind !== "closed" && (
+        <TaskDialog
+          key={dialogKey}
+          task={dialog.kind === "edit" ? dialog.task : null}
+          initial={dialog.kind === "edit" ? toTaskInput(dialog.task) : dialog.initial}
+          onClose={() => setDialog({ kind: "closed" })}
+          onSaved={() => {
+            setDialog({ kind: "closed" });
+            reload();
+          }}
+          onDeleted={() => {
+            setDialog({ kind: "closed" });
+            reload();
+          }}
+        />
+      )}
+    </div>
   );
 }
