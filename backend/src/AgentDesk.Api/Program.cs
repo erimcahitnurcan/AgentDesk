@@ -119,17 +119,17 @@ if (app.Environment.IsDevelopment())
         await DemoDataSeeder.SeedAsync(db, app.Services.GetRequiredService<TimeProvider>(), CancellationToken.None);
     }
 }
+else
+{
+    app.UseExceptionHandler();   // generic ProblemDetails, details only in the log
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
 // Fail fast: in Anthropic mode, building the client checks that the API key is configured.
 if (app.Services.GetRequiredService<IOptions<AiOptions>>().Value.UseClaude)
 {
     app.Services.GetRequiredService<AnthropicClient>();
-}
-else
-{
-    app.UseExceptionHandler();
-    app.UseHsts();
-    app.UseHttpsRedirection();
 }
 
 app.UseCors(FrontendCorsPolicy);
