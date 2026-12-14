@@ -53,17 +53,17 @@ export function TaskToolbar({
   return (
     <div className="border-b border-zinc-200 bg-white">
       {/* Title row */}
-      <div className="flex h-12 items-center gap-3 px-4">
+      <div className="flex h-14 items-center gap-3 px-4">
         <h1 className="text-sm font-semibold">Work items</h1>
         <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">{totalCount}</span>
 
         <div className="ml-auto flex items-center gap-2">
           <div className="flex rounded-md border border-zinc-200 p-0.5" role="group" aria-label="View">
             <ViewButton active={view === "kanban"} onClick={() => onViewChange("kanban")} label="Kanban">
-              <Kanban size={14} />
+              <Kanban size={16} />
             </ViewButton>
             <ViewButton active={view === "list"} onClick={() => onViewChange("list")} label="List">
-              <List size={14} />
+              <List size={16} />
             </ViewButton>
           </div>
 
@@ -71,22 +71,22 @@ export function TaskToolbar({
             type="button"
             onClick={onToggleAssistant}
             aria-pressed={assistantOpen}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs ${
+            className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${
               assistantOpen
                 ? "border-violet-300 bg-violet-50 text-violet-700"
                 : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
             }`}
           >
-            <Sparkles size={13} />
+            <Sparkles size={16} />
             AI assistant
           </button>
 
           <button
             type="button"
             onClick={onAdd}
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-blue-700"
+            className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700"
           >
-            <Plus size={14} />
+            <Plus size={16} />
             Add work item
           </button>
         </div>
@@ -96,14 +96,14 @@ export function TaskToolbar({
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
         <label className="relative">
           <span className="sr-only">Search work items</span>
-          <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
           <input
             type="search"
             value={searchText}
             maxLength={100}
             onChange={(event) => onSearchTextChange(event.target.value)}
             placeholder="Search…"
-            className="h-7 w-48 rounded-md border border-zinc-200 pl-7 pr-2 text-xs outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            className="h-8 w-56 rounded-md border border-zinc-200 pl-8 pr-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
           />
         </label>
 
@@ -143,7 +143,7 @@ export function TaskToolbar({
           <span className="px-0.5">Overdue</span>
         </Chip>
 
-        <div className="ml-auto flex items-center gap-1 text-xs text-zinc-500">
+        <div className="ml-auto flex items-center gap-1.5 text-sm text-zinc-500">
           <label htmlFor="sort-by">Sort</label>
           <select
             id="sort-by"
@@ -151,7 +151,7 @@ export function TaskToolbar({
             onChange={(event) =>
               onFiltersChange({ ...filters, sortBy: event.target.value as TaskSortField })
             }
-            className="h-7 rounded-md border border-zinc-200 bg-white px-1.5 text-xs text-zinc-700"
+            className="h-8 rounded-md border border-zinc-200 bg-white px-2 text-sm text-zinc-700"
           >
             {(Object.keys(SORT_LABELS) as TaskSortField[]).map((field) => (
               <option key={field} value={field}>
@@ -164,10 +164,10 @@ export function TaskToolbar({
             onClick={() =>
               onFiltersChange({ ...filters, sortDir: filters.sortDir === "Asc" ? "Desc" : "Asc" })
             }
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-50"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-50"
             aria-label={filters.sortDir === "Asc" ? "Ascending (click for descending)" : "Descending (click for ascending)"}
           >
-            {filters.sortDir === "Asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+            {filters.sortDir === "Asc" ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
           </button>
         </div>
 
@@ -178,9 +178,9 @@ export function TaskToolbar({
               onSearchTextChange("");
               onFiltersChange({ sortBy: filters.sortBy, sortDir: filters.sortDir });
             }}
-            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-zinc-500 hover:bg-zinc-100"
+            className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-sm text-zinc-500 hover:bg-zinc-100"
           >
-            <X size={12} />
+            <X size={14} />
             Clear
           </button>
         )}
@@ -205,7 +205,7 @@ function ViewButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs ${
+      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm ${
         active ? "bg-zinc-100 font-medium text-zinc-900" : "text-zinc-500 hover:text-zinc-800"
       }`}
     >
@@ -218,7 +218,7 @@ function ViewButton({
 function ChipGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1" role="group" aria-label={label}>
-      <span className="text-xs text-zinc-400">{label}</span>
+      <span className="text-sm text-zinc-400">{label}</span>
       {children}
     </div>
   );
@@ -242,7 +242,7 @@ function Chip({
       aria-pressed={active}
       title={title}
       aria-label={title}
-      className={`inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-1.5 text-xs transition ${
+      className={`inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-sm transition ${
         active
           ? "border-blue-300 bg-blue-50 text-blue-700"
           : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"

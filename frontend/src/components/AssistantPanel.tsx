@@ -94,9 +94,9 @@ export function AssistantPanel({ onClose, onOpenTask }: Props) {
       // Overlays the board on narrow screens, sits beside it from the lg breakpoint up.
       className="fixed inset-y-0 right-0 z-30 flex w-full max-w-sm shrink-0 flex-col border-l border-zinc-200 bg-white shadow-xl lg:static lg:z-auto lg:w-96 lg:shadow-none"
     >
-      <header className="flex h-12 items-center gap-2 border-b border-zinc-200 px-4">
-        <Sparkles size={15} className="text-violet-600" />
-        <h2 className="text-sm font-semibold">AI assistant</h2>
+      <header className="flex h-14 items-center gap-2 border-b border-zinc-200 px-4">
+        <Sparkles size={17} className="text-violet-600" />
+        <h2 className="text-base font-semibold">AI assistant</h2>
         {mode && (
           <span
             className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-500"
@@ -112,18 +112,18 @@ export function AssistantPanel({ onClose, onOpenTask }: Props) {
             disabled={entries.length === 0}
             title="New conversation"
             aria-label="New conversation"
-            className="rounded p-1.5 text-zinc-500 hover:bg-zinc-100 disabled:opacity-40"
+            className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-40"
           >
-            <RotateCcw size={14} />
+            <RotateCcw size={16} />
           </button>
           <button
             type="button"
             onClick={onClose}
             title="Close assistant"
             aria-label="Close assistant"
-            className="rounded p-1.5 text-zinc-500 hover:bg-zinc-100"
+            className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100"
           >
-            <X size={15} />
+            <X size={17} />
           </button>
         </div>
       </header>
@@ -138,7 +138,7 @@ export function AssistantPanel({ onClose, onOpenTask }: Props) {
                   key={s}
                   type="button"
                   onClick={() => void ask(s)}
-                  className="rounded-md border border-zinc-200 px-3 py-2 text-left text-xs text-zinc-700 hover:border-violet-300 hover:bg-violet-50"
+                  className="rounded-md border border-zinc-200 px-3.5 py-2.5 text-left text-sm text-zinc-700 hover:border-violet-300 hover:bg-violet-50"
                 >
                   {s}
                 </button>
@@ -208,12 +208,12 @@ export function AssistantPanel({ onClose, onOpenTask }: Props) {
             type="submit"
             disabled={sending || input.trim().length === 0}
             aria-label="Send"
-            className="rounded-md bg-violet-600 p-1.5 text-white hover:bg-violet-700 disabled:opacity-40"
+            className="rounded-md bg-violet-600 p-2 text-white hover:bg-violet-700 disabled:opacity-40"
           >
-            <ArrowUp size={14} />
+            <ArrowUp size={16} />
           </button>
         </div>
-        <p className="mt-1.5 flex justify-between text-[11px] text-zinc-400">
+        <p className="mt-1.5 flex justify-between text-xs text-zinc-400">
           <span>Enter to send · Shift+Enter for a new line</span>
           {input.length > MAX_MESSAGE_LENGTH * 0.8 && (
             <span>
