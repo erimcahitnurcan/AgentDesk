@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   // Build and runtime errors still appear in the error overlay.
   devIndicators: false,
   partialPrefetching: true,
+  // Don't advertise the framework in an "X-Powered-By" response header.
+  poweredByHeader: false,
   async headers() {
     return [
       {
