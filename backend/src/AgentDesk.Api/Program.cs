@@ -110,7 +110,14 @@ if (app.Environment.IsDevelopment())
     // Local convenience: create/upgrade the SQLite database on startup.
     // Production deployments run `dotnet ef database update` (or a migration bundle) instead.
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+
+    // Demo data for a fresh clone (Development only, empty database only; see appsettings.Development.json).
+    if (app.Configuration.GetValue<bool>("Demo:SeedData"))
+    {
+        await DemoDataSeeder.SeedAsync(db, app.Services.GetRequiredService<TimeProvider>(), CancellationToken.None);
+    }
 }
 
 // Fail fast: in Anthropic mode, building the client checks that the API key is configured.

@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { getTask, updateTask, type Task, type TaskInput, type TaskStatus } from "@/lib/api";
-import { buildTaskQuery, EMPTY_TASK_INPUT, toTaskInput, type TaskFilters } from "@/lib/tasks";
+import { buildTaskQuery, EMPTY_TASK_INPUT, hasActiveFilters, toTaskInput, type TaskFilters } from "@/lib/tasks";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useTasks } from "@/hooks/useTasks";
-import { Sidebar } from "@/components/Sidebar";
+import { MobileNav, Sidebar } from "@/components/Sidebar";
 import { TaskToolbar, type ViewMode } from "@/components/TaskToolbar";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { TaskList } from "@/components/TaskList";
+import { EmptyBoard } from "@/components/EmptyBoard";
 import { TaskDialog } from "@/components/TaskDialog";
 import { AssistantPanel } from "@/components/AssistantPanel";
 
@@ -39,6 +40,12 @@ export default function WorkItemsPage() {
     pageSize: PAGE_SIZE,
   });
   const { tasks, totalCount, loading, error, reload, replaceLocally } = useTasks(query);
+  const hasFilters = hasActiveFilters(view === "list" ? filters : { ...filters, status: undefined }, searchText);
+
+  function clearFilters() {
+    setSearchText("");
+    setFilters({ sortBy: filters.sortBy, sortDir: filters.sortDir });
+  }
 
   function openCreate(status: TaskStatus = "Backlog") {
     setDialogKey((k) => k + 1);
@@ -80,6 +87,7 @@ export default function WorkItemsPage() {
       <Sidebar onNewTask={() => openCreate()} />
 
       <main className="flex min-w-0 flex-1 flex-col">
+        <MobileNav />
         <TaskToolbar
           view={view}
           onViewChange={setView}
@@ -87,6 +95,7 @@ export default function WorkItemsPage() {
           onFiltersChange={setFilters}
           searchText={searchText}
           onSearchTextChange={setSearchText}
+          onClearFilters={clearFilters}
           totalCount={totalCount}
           onAdd={() => openCreate()}
           assistantOpen={assistantOpen}
@@ -121,10 +130,17 @@ export default function WorkItemsPage() {
               <LoaderCircle size={16} className="animate-spin" />
               Loading work items…
             </div>
-          ) : view === "kanban" ? (
-            <KanbanBoard tasks={tasks} onOpen={openEdit} onCreateIn={openCreate} onMove={moveTask} />
           ) : (
-            <TaskList tasks={tasks} onOpen={openEdit} />
+            <>
+              {tasks.length === 0 && (
+                <EmptyBoard filtered={hasFilters} onClearFilters={clearFilters} onCreate={() => openCreate()} />
+              )}
+              {view === "kanban" ? (
+                <KanbanBoard tasks={tasks} onOpen={openEdit} onCreateIn={openCreate} onMove={moveTask} />
+              ) : (
+                tasks.length > 0 && <TaskList tasks={tasks} onOpen={openEdit} />
+              )}
+            </>
           )}
 
           {!loading && !error && totalCount > tasks.length && (

@@ -10,10 +10,6 @@ type Props = {
 };
 
 export function TaskList({ tasks, onOpen }: Props) {
-  if (tasks.length === 0) {
-    return <p className="p-8 text-center text-sm text-zinc-500">No work items match these filters.</p>;
-  }
-
   return (
     <div className="overflow-x-auto p-4">
       <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">

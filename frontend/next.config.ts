@@ -7,6 +7,20 @@ const nextConfig: NextConfig = {
   // Build and runtime errors still appear in the error overlay.
   devIndicators: false,
   partialPrefetching: true,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // No framing: stops a hidden iframe from tricking a click on "Approve" (clickjacking).
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

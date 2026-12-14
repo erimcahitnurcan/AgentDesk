@@ -18,6 +18,7 @@ public sealed class AgentDeskApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_databasePath}");
         builder.UseSetting("Ai:Mode", "Mock");
+        builder.UseSetting("Demo:SeedData", "false");   // tests create their own data
     }
 
     protected override void Dispose(bool disposing)

@@ -134,3 +134,13 @@ export function toTaskInput(task: Task): TaskInput {
     dueDate: task.dueDate,
   };
 }
+
+/** True when filters narrow the results (sorting doesn't count: it only reorders). */
+export function hasActiveFilters(filters: TaskFilters, searchText: string): boolean {
+  return (
+    (filters.status?.length ?? 0) > 0 ||
+    (filters.priority?.length ?? 0) > 0 ||
+    filters.overdue === true ||
+    searchText.trim().length > 0
+  );
+}
