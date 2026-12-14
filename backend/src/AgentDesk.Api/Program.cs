@@ -28,6 +28,8 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TaskService>();
+builder.Services.AddScoped<ProposalService>();
+builder.Services.AddScoped<AuditService>();
 
 // ---- AI assistant ----
 // Mock mode needs no key and never touches the network. Anthropic mode reads the key from

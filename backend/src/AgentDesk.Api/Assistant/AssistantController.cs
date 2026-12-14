@@ -22,7 +22,7 @@ public sealed class AssistantController(
         try
         {
             var reply = await assistant.ReplyAsync(request.Messages, ct);
-            return new ChatResponse(reply.Text, options.Value.Mode, reply.ReferencedTaskIds);
+            return new ChatResponse(reply.Text, options.Value.Mode, reply.ReferencedTaskIds, reply.Proposals);
         }
         catch (AssistantUnavailableException ex)
         {

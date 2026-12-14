@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using AgentDesk.Api.Contracts;
 
 namespace AgentDesk.Api.Assistant;
 
@@ -37,9 +38,14 @@ public sealed record ChatRequest : IValidatableObject
     }
 }
 
-public sealed record ChatResponse(string Reply, string Mode, IReadOnlyList<int> ReferencedTaskIds);
+public sealed record ChatResponse(
+    string Reply, string Mode, IReadOnlyList<int> ReferencedTaskIds, IReadOnlyList<ProposalResponse> Proposals);
 
-public sealed record AssistantReply(string Text, IReadOnlyList<int> ReferencedTaskIds);
+public sealed record AssistantReply(string Text, IReadOnlyList<int> ReferencedTaskIds)
+{
+    /// <summary>Proposals made while answering; pending until the user approves them.</summary>
+    public IReadOnlyList<ProposalResponse> Proposals { get; init; } = [];
+}
 
 /// <summary>Result of one tool call, sent back to the model as a tool_result block.</summary>
 public sealed record ToolResult(string Content, bool IsError, IReadOnlyList<int> TaskIds)

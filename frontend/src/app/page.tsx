@@ -136,7 +136,11 @@ export default function WorkItemsPage() {
       </main>
 
       {assistantOpen && (
-        <AssistantPanel onClose={() => setAssistantOpen(false)} onOpenTask={(id) => void openTaskById(id)} />
+        <AssistantPanel
+          onClose={() => setAssistantOpen(false)}
+          onOpenTask={(id) => void openTaskById(id)}
+          onBoardChanged={reload}
+        />
       )}
 
       {dialog.kind !== "closed" && (
