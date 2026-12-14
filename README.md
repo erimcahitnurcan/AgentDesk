@@ -1,4 +1,4 @@
-# AgentDesk – AI Task Management Agent
+﻿# AgentDesk – AI Task Management Agent
 
 Task management app with a Claude-powered assistant that proposes task actions
 (create, update, reprioritize) which the user approves before they are applied.
@@ -14,7 +14,7 @@ Task management app with a Claude-powered assistant that proposes task actions
 - [x] Phase 2 – Task domain model, EF Core + SQLite, CRUD API
 - [x] Phase 3 – Filtering by status/priority/due date, search, sorting + tests
 - [x] Phase 4 – Dashboard UI (sidebar, Kanban/list, filters)
-- [ ] Phase 5 – AI assistant panel (mock mode, then Claude)
+- [x] Phase 5 – AI assistant panel (mock mode + Claude with read-only tools)
 - [ ] Phase 6 – AI action proposals with user approval, audit log
 - [ ] Phase 7 – Polish, docs, demo
 
@@ -48,6 +48,7 @@ Frontend checks: `npm run lint`, `npm test` (Vitest unit tests), `npm run build`
 - Filters: priority, status (list view), overdue, debounced search; sorting by newest, last updated, due date, priority or title
 - Create, edit and delete work items in a dialog (delete asks for confirmation); validation errors from the API are shown inline
 - API and AI-mode status in the sidebar; a clear error with Retry when the API is unreachable
+- **AI assistant panel** (toolbar → *AI assistant*): ask about your work items in English or Turkish; task keys in replies (`AD-12`) open the task
 
 In VS Code you can also run the task **dev: all** (Terminal → Run Task) to start both.
 
@@ -61,6 +62,7 @@ In VS Code you can also run the task **dev: all** (Terminal → Run Task) to sta
 | POST | `/api/tasks` | Create a task (`201` + `Location`) |
 | PUT | `/api/tasks/{id}` | Replace a task's editable fields (omitted optional fields are cleared) |
 | DELETE | `/api/tasks/{id}` | Delete a task (`204`) |
+| POST | `/api/assistant/chat` | Ask the AI assistant (read-only, rate-limited) |
 
 Task fields: `title` (required, ≤ 200), `description` (≤ 4000), `status`
 (`Backlog` · `Todo` · `InProgress` · `Done` · `Cancelled`), `priority`
@@ -87,3 +89,39 @@ In Development the SQLite database (`agentdesk.db`) is created and migrated auto
 API keys are **never** stored in source code. Locally they live in .NET User Secrets;
 in other environments, use the `Anthropic__ApiKey` environment variable.
 The app runs in `Mock` AI mode by default and needs no key.
+
+## AI assistant
+
+`POST /api/assistant/chat` takes the conversation (the server keeps no chat state):
+
+```json
+{ "messages": [ { "role": "user", "content": "Which tasks are overdue?" } ] }
+```
+
+and returns `{ "reply": "...", "mode": "Mock", "referencedTaskIds": [10] }`.
+Limits: 1–20 messages, each ≤ 2000 characters, the last one from the user;
+`Ai:RequestsPerMinute` (default 20) per client IP, then `429`.
+
+| `Ai:Mode` | What answers | Needs a key |
+|---|---|---|
+| `Mock` (default) | Rule-based answers from your real tasks (overdue, urgent, due this week, in progress, summary) | No |
+| `Anthropic` | Claude (`Ai:Model`, default `claude-opus-5-5`) via the official Anthropic .NET SDK, using tools to look tasks up | Yes |
+
+**Using Claude locally** (the key stays on your machine and only the backend sees it):
+
+```powershell
+cd backend/src/AgentDesk.Api
+dotnet user-secrets set "Anthropic:ApiKey" "<your key>"
+$env:Ai__Mode = "Anthropic"; dotnet run --launch-profile http
+```
+
+If `Ai:Mode` is `Anthropic` and no key is set, the API refuses to start with a clear message.
+
+**Security model.** Prompt instructions are not a security boundary, so the limits are enforced in code:
+- Claude gets two **read-only** tools (`search_tasks`, `get_board_stats`). Every tool input is validated
+  in code; it cannot create, change or delete anything. Changes arrive in Phase 6 as proposals a human approves.
+- No outbound channel: no web/email tools, and the UI renders replies as plain text (no HTML, markdown,
+  images or links), so injected text in a task title can't exfiltrate data.
+- Bounded cost: at most 6 tool rounds and `Ai:MaxTokens` per response, plus the per-IP rate limit.
+- Provider errors are logged on the server; the client only gets a generic `503`.
+- Refusals: requests use the API's server-side refusal fallback, and a remaining refusal gets a polite reply.

@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:5080
+﻿@baseUrl = http://localhost:5080
 
 ### Health check
 GET {{baseUrl}}/api/health
@@ -59,4 +59,14 @@ Content-Type: application/json
 {
   "title": "  ",
   "status": "Whatever"
+}
+
+### AI assistant chat (Mock mode by default; read-only)
+POST {{baseUrl}}/api/assistant/chat
+Content-Type: application/json
+
+{
+  "messages": [
+    { "role": "user", "content": "Which tasks are overdue?" }
+  ]
 }

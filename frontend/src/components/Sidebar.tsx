@@ -29,7 +29,7 @@ export function Sidebar({ onNewTask }: Props) {
         <button
           type="button"
           onClick={onNewTask}
-          className="flex w-full items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-700 shadow-sm hover:bg-zinc-100"
+          className="flex w-full items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-700 shadow-sm hover:bg-zinc-100"
         >
           <Plus size={14} />
           New work item

@@ -43,6 +43,14 @@ export type HealthResponse = {
   timestampUtc: string;
 };
 
+export type ChatMessage = { role: "user" | "assistant"; content: string };
+
+export type ChatResponse = {
+  reply: string;
+  mode: string;
+  referencedTaskIds: number[];
+};
+
 // ---------- Errors ----------
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
@@ -114,6 +122,18 @@ export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
 
 export function listTasks(query: string, signal?: AbortSignal): Promise<Paged<Task>> {
   return request<Paged<Task>>(`/api/tasks${query ? `?${query}` : ""}`, { signal });
+}
+
+export function getTask(id: number): Promise<Task> {
+  return request<Task>(`/api/tasks/${id}`);
+}
+
+export function sendChat(messages: ChatMessage[], signal?: AbortSignal): Promise<ChatResponse> {
+  return request<ChatResponse>("/api/assistant/chat", {
+    method: "POST",
+    body: JSON.stringify({ messages }),
+    signal,
+  });
 }
 
 export function createTask(input: TaskInput): Promise<Task> {

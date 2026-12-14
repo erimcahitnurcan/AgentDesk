@@ -1,5 +1,9 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using AgentDesk.Api.Assistant;
 using AgentDesk.Api.Configuration;
+using Anthropic;
+using Microsoft.Extensions.Options;
 using AgentDesk.Api.Data;
 using AgentDesk.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +28,53 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TaskService>();
+
+// ---- AI assistant ----
+// Mock mode needs no key and never touches the network. Anthropic mode reads the key from
+// User Secrets / environment only, and fails fast at startup if it is missing.
+builder.Services.AddScoped<TaskToolExecutor>();
+builder.Services.AddScoped<MockAssistantService>();
+builder.Services.AddScoped<ClaudeAssistantService>();
+builder.Services.AddSingleton(services =>
+{
+    var apiKey = services.GetRequiredService<IConfiguration>()[AiOptions.ApiKeyConfigKey];
+    if (string.IsNullOrWhiteSpace(apiKey))
+    {
+        throw new InvalidOperationException(
+            $"Ai:Mode is 'Anthropic' but '{AiOptions.ApiKeyConfigKey}' is not set. " +
+            "Add it with `dotnet user-secrets set \"Anthropic:ApiKey\" <key>` or the Anthropic__ApiKey environment variable.");
+    }
+
+    return new AnthropicClient { ApiKey = apiKey };
+});
+builder.Services.AddScoped<IAssistantService>(services =>
+    services.GetRequiredService<IOptions<AiOptions>>().Value.UseClaude
+        ? services.GetRequiredService<ClaudeAssistantService>()
+        : services.GetRequiredService<MockAssistantService>());
+
+// Each client IP gets Ai:RequestsPerMinute chat calls per minute; the rest get 429.
+builder.Services.AddRateLimiter(limiter =>
+{
+    limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    limiter.AddPolicy(AssistantController.RateLimitPolicy, http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = http.RequestServices.GetRequiredService<IOptions<AiOptions>>().Value.RequestsPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+    limiter.OnRejected = (context, ct) =>
+    {
+        var problems = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+        return problems.WriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = context.HttpContext,
+            ProblemDetails = { Title = "Too many requests", Detail = "Please wait a minute before asking again." },
+        });
+    };
+});
 
 // ---- Web API ----
 builder.Services.AddControllers()
@@ -59,6 +110,12 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
+
+// Fail fast: in Anthropic mode, building the client checks that the API key is configured.
+if (app.Services.GetRequiredService<IOptions<AiOptions>>().Value.UseClaude)
+{
+    app.Services.GetRequiredService<AnthropicClient>();
+}
 else
 {
     app.UseExceptionHandler();
@@ -67,6 +124,7 @@ else
 }
 
 app.UseCors(FrontendCorsPolicy);
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

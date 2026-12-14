@@ -124,3 +124,6 @@ public sealed record TaskResponse(
 }
 
 public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
+
+public sealed record BoardStats(
+    int Total, IReadOnlyDictionary<string, int> ByStatus, int Overdue, int DueNext7Days, DateOnly Today);
