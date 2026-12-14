@@ -13,7 +13,7 @@ Task management app with a Claude-powered assistant that proposes task actions
 - [x] Phase 1 – Project setup, health endpoint, CORS, CI
 - [x] Phase 2 – Task domain model, EF Core + SQLite, CRUD API
 - [x] Phase 3 – Filtering by status/priority/due date, search, sorting + tests
-- [ ] Phase 4 – Dashboard UI (sidebar, Kanban/list, filters)
+- [x] Phase 4 – Dashboard UI (sidebar, Kanban/list, filters)
 - [ ] Phase 5 – AI assistant panel (mock mode, then Claude)
 - [ ] Phase 6 – AI action proposals with user approval, audit log
 - [ ] Phase 7 – Polish, docs, demo
@@ -39,6 +39,15 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 App: http://localhost:3000
+
+Frontend checks: `npm run lint`, `npm test` (Vitest unit tests), `npm run build`.
+
+### Dashboard features
+- Kanban board with Backlog / To do / In progress / Done / Cancelled columns; drag a card to change its status
+- List view with status column
+- Filters: priority, status (list view), overdue, debounced search; sorting by newest, last updated, due date, priority or title
+- Create, edit and delete work items in a dialog (delete asks for confirmation); validation errors from the API are shown inline
+- API and AI-mode status in the sidebar; a clear error with Retry when the API is unreachable
 
 In VS Code you can also run the task **dev: all** (Terminal → Run Task) to start both.
 
