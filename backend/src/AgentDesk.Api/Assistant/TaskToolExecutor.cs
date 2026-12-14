@@ -12,14 +12,24 @@ namespace AgentDesk.Api.Assistant;
 public sealed record ToolSpec(string Name, string Description, Dictionary<string, JsonElement> Properties);
 
 /// <summary>
-/// Executes the assistant's tools. Security model: everything here is READ-ONLY, every input is
-/// validated in code (never trusted because "the model sent it"), and results are capped in size.
-/// Treat every input as attacker-controlled: task titles can carry prompt injection.
+/// Executes the assistant's tools. Security model: the model can READ tasks and can PROPOSE
+/// changes, but nothing here changes a task. A proposal is applied only when the user approves
+/// it (ProposalsController). Every input is validated in code (never trusted because "the model
+/// sent it"), results are capped, and proposals per request are limited. Treat every input as
+/// attacker-controlled: task titles can carry prompt injection.
+/// One instance per HTTP request (scoped), so <see cref="Proposals"/> holds this request's proposals.
 /// </summary>
-public sealed class TaskToolExecutor(TaskService tasks)
+public sealed class TaskToolExecutor(TaskService tasks, ProposalService proposalService)
 {
     public const int MaxResults = 25;
+    public const int MaxProposalsPerRequest = 5;
+    public const string Source = "Claude";
     private const int DescriptionPreviewLength = 280;
+
+    private readonly List<ProposalResponse> _proposals = [];
+
+    /// <summary>Proposals made during this request, returned to the UI with the reply.</summary>
+    public IReadOnlyList<ProposalResponse> Proposals => _proposals;
 
     public static readonly IReadOnlyList<ToolSpec> Tools =
     [
@@ -43,7 +53,42 @@ public sealed class TaskToolExecutor(TaskService tasks)
             "get_board_stats",
             "Counts of work items by status, plus how many are overdue and how many open items are due in the next 7 days.",
             []),
+        new(
+            "propose_create_task",
+            "Propose a new work item. This does NOT create it: the user sees the proposal and approves or rejects it. " +
+            "Use it only when the user asks for a task to be created.",
+            TaskFields(includeTaskId: false)),
+        new(
+            "propose_update_task",
+            "Propose changes to an existing work item. Only send the fields that should change; the rest stay as they are. " +
+            "Send due_date as null to clear it. This does NOT change the task: the user approves or rejects the proposal.",
+            TaskFields(includeTaskId: true)),
+        new(
+            "propose_delete_task",
+            "Propose deleting a work item. This does NOT delete it: the user approves or rejects the proposal.",
+            new Dictionary<string, JsonElement>
+            {
+                ["task_id"] = Schema(new { type = "integer", description = "Numeric id, e.g. 12 for AD-12." }),
+                ["reason"] = Schema(new { type = "string", maxLength = TaskProposal.ReasonMaxLength, description = "One sentence the user will see." }),
+            }),
     ];
+
+    private static Dictionary<string, JsonElement> TaskFields(bool includeTaskId)
+    {
+        var fields = new Dictionary<string, JsonElement>();
+        if (includeTaskId)
+        {
+            fields["task_id"] = Schema(new { type = "integer", description = "Numeric id, e.g. 12 for AD-12." });
+        }
+
+        fields["title"] = Schema(new { type = "string", maxLength = TaskItem.TitleMaxLength });
+        fields["description"] = Schema(new { type = "string", maxLength = TaskItem.DescriptionMaxLength });
+        fields["status"] = Schema(new { type = "string", @enum = Enum.GetNames<TaskItemStatus>() });
+        fields["priority"] = Schema(new { type = "string", @enum = Enum.GetNames<TaskPriority>() });
+        fields["due_date"] = Schema(new { type = new[] { "string", "null" }, format = "date", description = "YYYY-MM-DD" });
+        fields["reason"] = Schema(new { type = "string", maxLength = TaskProposal.ReasonMaxLength, description = "One sentence the user will see." });
+        return fields;
+    }
 
     public static IReadOnlyList<string> ToolNames { get; } = Tools.Select(t => t.Name).ToArray();
 
@@ -61,6 +106,7 @@ public sealed class TaskToolExecutor(TaskService tasks)
             {
                 "search_tasks" => await SearchTasksAsync(input, ct),
                 "get_board_stats" => await GetBoardStatsAsync(ct),
+                "propose_create_task" or "propose_update_task" or "propose_delete_task" => await ProposeAsync(name, input, ct),
                 _ => ToolResult.Error($"Unknown tool '{name}'."),
             };
         }
@@ -69,6 +115,56 @@ public sealed class TaskToolExecutor(TaskService tasks)
             return ToolResult.Error(ex.Message);
         }
     }
+
+    private async Task<ToolResult> ProposeAsync(string name, IReadOnlyDictionary<string, JsonElement> input, CancellationToken ct)
+    {
+        if (_proposals.Count >= MaxProposalsPerRequest)
+        {
+            return ToolResult.Error($"At most {MaxProposalsPerRequest} proposals per message. Tell the user to review these first.");
+        }
+
+        var reason = GetString(input, "reason");
+        var result = name switch
+        {
+            "propose_create_task" => await proposalService.ProposeCreateAsync(
+                GetString(input, "title"), GetString(input, "description"),
+                GetEnum<TaskItemStatus>(input, "status"), GetEnum<TaskPriority>(input, "priority"),
+                GetDate(input, "due_date"), reason, Source, ct),
+
+            "propose_update_task" => await proposalService.ProposeUpdateAsync(
+                RequireTaskId(input),
+                new TaskPatch
+                {
+                    Title = GetString(input, "title"),
+                    SetDescription = input.ContainsKey("description"),
+                    Description = GetString(input, "description"),
+                    Status = GetEnum<TaskItemStatus>(input, "status"),
+                    Priority = GetEnum<TaskPriority>(input, "priority"),
+                    SetDueDate = input.ContainsKey("due_date"),
+                    DueDate = GetDate(input, "due_date"),
+                },
+                reason, Source, ct),
+
+            _ => await proposalService.ProposeDeleteAsync(RequireTaskId(input), reason, Source, ct),
+        };
+
+        if (result.Proposal is not { } proposal)
+        {
+            return ToolResult.Error(result.Error!);
+        }
+
+        _proposals.Add(proposal);
+        var json = JsonSerializer.Serialize(new
+        {
+            proposal_id = proposal.Id,
+            state = "Pending",
+            note = "Not applied. The user must approve it in the assistant panel; tell them it is waiting for review.",
+        });
+        return new ToolResult(json, false, proposal.TaskId is { } id ? [id] : []);
+    }
+
+    private static int RequireTaskId(IReadOnlyDictionary<string, JsonElement> input) =>
+        GetInt(input, "task_id") ?? throw Invalid("task_id", "the numeric id of an existing task");
 
     private async Task<ToolResult> SearchTasksAsync(IReadOnlyDictionary<string, JsonElement> input, CancellationToken ct)
     {

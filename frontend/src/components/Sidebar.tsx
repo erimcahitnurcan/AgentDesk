@@ -1,21 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FolderKanban, House, Inbox, Layers, Plus, Settings, UserRound } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { FolderKanban, History, House, Inbox, Layers, Plus, Settings, UserRound } from "lucide-react";
 import { getHealth, type HealthResponse } from "@/lib/api";
 
 type Props = {
-  onNewTask: () => void;
+  /** Opens the new-work-item dialog. Pages without the board link back to it instead. */
+  onNewTask?: () => void;
 };
 
-const navItems = [
+const comingLater = [
   { label: "Home", icon: House },
   { label: "Your work", icon: UserRound },
   { label: "Inbox", icon: Inbox },
   { label: "Views", icon: Layers },
 ];
 
+const links = [
+  { href: "/", label: "Work items", icon: FolderKanban },
+  { href: "/activity", label: "Activity", icon: History },
+];
+
 export function Sidebar({ onNewTask }: Props) {
+  const pathname = usePathname();
+  const newButtonClass =
+    "flex w-full items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-700 shadow-sm hover:bg-zinc-100";
+
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-zinc-200 bg-zinc-50 md:flex">
       <div className="flex h-12 items-center gap-2 px-4">
@@ -26,22 +38,25 @@ export function Sidebar({ onNewTask }: Props) {
       </div>
 
       <div className="px-3">
-        <button
-          type="button"
-          onClick={onNewTask}
-          className="flex w-full items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-700 shadow-sm hover:bg-zinc-100"
-        >
-          <Plus size={14} />
-          New work item
-        </button>
+        {onNewTask ? (
+          <button type="button" onClick={onNewTask} className={newButtonClass}>
+            <Plus size={14} />
+            New work item
+          </button>
+        ) : (
+          <Link href="/" className={newButtonClass}>
+            <Plus size={14} />
+            New work item
+          </Link>
+        )}
       </div>
 
       <nav className="mt-4 space-y-0.5 px-3 text-sm" aria-label="Main">
-        {navItems.map(({ label, icon: Icon }) => (
+        {comingLater.map(({ label, icon: Icon }) => (
           <span
             key={label}
             title="Coming later"
-            className="flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-zinc-500"
+            className="flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-zinc-400"
           >
             <Icon size={15} />
             {label}
@@ -49,16 +64,25 @@ export function Sidebar({ onNewTask }: Props) {
         ))}
       </nav>
 
-      <div className="mt-6 px-5 text-xs font-medium text-zinc-400">Projects</div>
-      <div className="mt-1 px-3 text-sm">
-        <span
-          aria-current="page"
-          className="flex items-center gap-2 rounded-md bg-zinc-200/70 px-2 py-1.5 font-medium text-zinc-900"
-        >
-          <FolderKanban size={15} className="text-blue-600" />
-          AgentDesk
-        </span>
-      </div>
+      <div className="mt-6 px-5 text-xs font-medium text-zinc-400">Projects · AgentDesk</div>
+      <nav className="mt-1 space-y-0.5 px-3 text-sm" aria-label="Project">
+        {links.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${
+                active ? "bg-zinc-200/70 font-medium text-zinc-900" : "text-zinc-600 hover:bg-zinc-100"
+              }`}
+            >
+              <Icon size={15} className={active ? "text-blue-600" : ""} />
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
 
       <div className="mt-auto space-y-2 border-t border-zinc-200 p-3">
         <ApiStatus />

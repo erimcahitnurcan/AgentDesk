@@ -56,7 +56,10 @@ public sealed class TaskService(AppDbContext db, TimeProvider clock)
         return task is null ? null : TaskResponse.From(task);
     }
 
-    public async Task<TaskResponse> CreateAsync(CreateTaskRequest request, CancellationToken ct)
+    // Every write also adds an audit entry, saved by the same SaveChanges call,
+    // so a change and its audit record are committed (or rolled back) together.
+
+    public async Task<TaskResponse> CreateAsync(CreateTaskRequest request, CancellationToken ct, AuditContext? audit = null)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var task = new TaskItem
@@ -70,12 +73,27 @@ public sealed class TaskService(AppDbContext db, TimeProvider clock)
             UpdatedAtUtc = now,
         };
 
+        // Two saves (the audit entry needs the new id), so keep them in one transaction
+        // unless the caller (proposal approval) already opened one.
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+
         db.Tasks.Add(task);
+        await db.SaveChangesAsync(ct);   // assigns task.Id
+
+        AddAudit(task, AuditAction.Created, Diff(null, Snapshot(task)), audit, now);
         await db.SaveChangesAsync(ct);
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(ct);
+        }
+
         return TaskResponse.From(task);
     }
 
-    public async Task<TaskResponse?> UpdateAsync(int id, UpdateTaskRequest request, CancellationToken ct)
+    public async Task<TaskResponse?> UpdateAsync(int id, UpdateTaskRequest request, CancellationToken ct, AuditContext? audit = null)
     {
         var task = await db.Tasks.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (task is null)
@@ -83,21 +101,71 @@ public sealed class TaskService(AppDbContext db, TimeProvider clock)
             return null;
         }
 
+        var before = Snapshot(task);
         task.Title = request.Title.Trim();
         task.Description = NormalizeDescription(request.Description);
         task.Status = request.Status;
         task.Priority = request.Priority;
         task.DueDate = request.DueDate;
-        task.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
 
-        await db.SaveChangesAsync(ct);
+        var changes = Diff(before, Snapshot(task));
+        if (changes.Count > 0)
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            task.UpdatedAtUtc = now;
+            AddAudit(task, AuditAction.Updated, changes, audit, now);
+            await db.SaveChangesAsync(ct);
+        }
+
         return TaskResponse.From(task);
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct)
+    public async Task<bool> DeleteAsync(int id, CancellationToken ct, AuditContext? audit = null)
     {
-        var deleted = await db.Tasks.Where(t => t.Id == id).ExecuteDeleteAsync(ct);
-        return deleted > 0;
+        var task = await db.Tasks.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (task is null)
+        {
+            return false;
+        }
+
+        db.Tasks.Remove(task);
+        AddAudit(task, AuditAction.Deleted, Diff(Snapshot(task), null), audit, clock.GetUtcNow().UtcDateTime);
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private void AddAudit(TaskItem task, AuditAction action, IReadOnlyList<FieldChange> changes, AuditContext? audit, DateTime now)
+    {
+        audit ??= AuditContext.User;
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            TaskId = task.Id,
+            TaskTitle = task.Title,
+            Action = action,
+            Source = audit.Source,
+            ProposalId = audit.ProposalId,
+            Changes = AuditEntryResponse.Serialize(changes),
+            TimestampUtc = now,
+        });
+    }
+
+    private static Dictionary<string, string?> Snapshot(TaskItem t) => new()
+    {
+        ["title"] = t.Title,
+        ["description"] = t.Description,
+        ["status"] = t.Status.ToString(),
+        ["priority"] = t.Priority.ToString(),
+        ["dueDate"] = t.DueDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+    };
+
+    /// <summary>Fields whose value differs; a null side means the task didn't exist (create/delete).</summary>
+    private static List<FieldChange> Diff(Dictionary<string, string?>? before, Dictionary<string, string?>? after)
+    {
+        var fields = (before ?? after)!.Keys;
+        return fields
+            .Select(f => new FieldChange(f, before?[f], after?[f]))
+            .Where(c => c.From != c.To)
+            .ToList();
     }
 
     private IQueryable<TaskItem> ApplyFilters(IQueryable<TaskItem> tasks, ListTasksQuery query)

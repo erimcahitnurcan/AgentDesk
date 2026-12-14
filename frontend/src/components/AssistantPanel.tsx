@@ -2,38 +2,75 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp, LoaderCircle, RotateCcw, Sparkles, X } from "lucide-react";
-import { sendChat } from "@/lib/api";
+import { listPendingProposals, sendChat, type Proposal } from "@/lib/api";
 import { MAX_MESSAGE_LENGTH, splitTaskRefs, toRequestHistory, type ChatEntry } from "@/lib/assistant";
+import { ProposalCard } from "@/components/ProposalCard";
 
 const SUGGESTIONS = [
   "Which tasks are overdue?",
   "What is urgent right now?",
-  "What is due this week?",
+  "Create a task called Prepare the demo",
   "Summarize my board",
 ];
 
 type Props = {
   onClose: () => void;
   onOpenTask: (id: number) => void;
+  /** An approved proposal changed the board; reload it. */
+  onBoardChanged: () => void;
 };
 
 /**
  * Right-side chat panel. Replies are rendered as plain text (React escapes it), never as
  * HTML or markdown, so model output can't inject markup, images or links.
  */
-export function AssistantPanel({ onClose, onOpenTask }: Props) {
+export function AssistantPanel({ onClose, onOpenTask, onBoardChanged }: Props) {
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [pending, setPending] = useState<Proposal[]>([]);
+  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  async function reloadPending() {
+    try {
+      setPending(await listPendingProposals());
+    } catch {
+      // The chat itself reports connectivity problems; a missing list is not worth a second error.
+    }
+  }
+
   useEffect(() => {
     inputRef.current?.focus();
-    return () => abortRef.current?.abort();
+    const controller = new AbortController();
+    listPendingProposals(controller.signal)
+      .then(setPending)
+      .catch(() => {
+        // The chat itself reports connectivity problems.
+      });
+    return () => {
+      controller.abort();
+      abortRef.current?.abort();
+    };
   }, []);
+
+  function onDecided(proposal: Proposal, applied: boolean) {
+    setPending((list) => list.filter((p) => p.id !== proposal.id));
+    setNotice(
+      applied
+        ? { tone: "ok", text: `Approved: ${proposal.action.toLowerCase()} applied and recorded in the activity log.` }
+        : { tone: "ok", text: "Rejected. Nothing was changed." },
+    );
+    if (applied) onBoardChanged();
+  }
+
+  function onFailed(message: string) {
+    setNotice({ tone: "error", text: message });
+    void reloadPending();
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -53,6 +90,10 @@ export function AssistantPanel({ onClose, onOpenTask }: Props) {
     try {
       const response = await sendChat(toRequestHistory(next), controller.signal);
       setMode(response.mode);
+      if (response.proposals.length > 0) {
+        setNotice(null);
+        void reloadPending();
+      }
       setEntries((current) => [
         ...current,
         { role: "assistant", content: response.reply, taskIds: response.referencedTaskIds },
@@ -131,7 +172,10 @@ export function AssistantPanel({ onClose, onOpenTask }: Props) {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         {entries.length === 0 ? (
           <div className="text-sm text-zinc-600">
-            <p>Ask about your work items. I can look things up but I don&apos;t change anything yet.</p>
+            <p>
+              Ask about your work items, or ask me to create, change or delete one. I only propose changes:
+              nothing happens until you approve it.
+            </p>
             <div className="mt-4 flex flex-col gap-2">
               {SUGGESTIONS.map((s) => (
                 <button
@@ -187,6 +231,38 @@ export function AssistantPanel({ onClose, onOpenTask }: Props) {
         )}
         <div ref={endRef} />
       </div>
+
+      {(pending.length > 0 || notice) && (
+        <section
+          aria-label="Proposals waiting for approval"
+          className="max-h-[50%] shrink-0 overflow-y-auto border-t border-zinc-200 bg-zinc-50 px-3 py-3"
+        >
+          {notice && (
+            <p
+              role={notice.tone === "error" ? "alert" : "status"}
+              className={`mb-2 rounded-md border px-2.5 py-1.5 text-xs ${
+                notice.tone === "error"
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              }`}
+            >
+              {notice.text}
+            </p>
+          )}
+          {pending.length > 0 && (
+            <>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                Waiting for your approval ({pending.length})
+              </h3>
+              <div className="flex flex-col gap-2">
+                {pending.map((p) => (
+                  <ProposalCard key={p.id} proposal={p} onDecided={onDecided} onFailed={onFailed} />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
 
       <form onSubmit={onSubmit} className="border-t border-zinc-200 p-3">
         <div className="flex items-end gap-2 rounded-lg border border-zinc-200 px-2 py-1.5 focus-within:border-violet-400">

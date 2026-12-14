@@ -1,4 +1,4 @@
-﻿@baseUrl = http://localhost:5080
+@baseUrl = http://localhost:5080
 
 ### Health check
 GET {{baseUrl}}/api/health
@@ -61,7 +61,7 @@ Content-Type: application/json
   "status": "Whatever"
 }
 
-### AI assistant chat (Mock mode by default; read-only)
+### AI assistant chat (Mock mode by default)
 POST {{baseUrl}}/api/assistant/chat
 Content-Type: application/json
 
@@ -70,3 +70,31 @@ Content-Type: application/json
     { "role": "user", "content": "Which tasks are overdue?" }
   ]
 }
+
+### Ask for a change: returns a pending proposal, nothing is applied yet
+POST {{baseUrl}}/api/assistant/chat
+Content-Type: application/json
+
+{
+  "messages": [
+    { "role": "user", "content": "Create a task called Write release notes" }
+  ]
+}
+
+### Pending proposals
+GET {{baseUrl}}/api/proposals?state=Pending
+
+### Approve a proposal (JSON body required)
+POST {{baseUrl}}/api/proposals/1/approve
+Content-Type: application/json
+
+{}
+
+### Reject a proposal
+POST {{baseUrl}}/api/proposals/1/reject
+Content-Type: application/json
+
+{}
+
+### Audit log, newest first
+GET {{baseUrl}}/api/audit?page=1&pageSize=20

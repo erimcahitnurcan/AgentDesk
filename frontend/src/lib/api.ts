@@ -49,6 +49,47 @@ export type ChatResponse = {
   reply: string;
   mode: string;
   referencedTaskIds: number[];
+  proposals: Proposal[];
+};
+
+export type ProposalAction = "Create" | "Update" | "Delete";
+export type ProposalState = "Pending" | "Approved" | "Rejected" | "Stale";
+
+/** The task as it will look if the proposal is approved. */
+export type ProposedTask = {
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string | null;
+};
+
+export type Proposal = {
+  id: number;
+  action: ProposalAction;
+  state: ProposalState;
+  taskId: number | null;
+  /** Null for Delete. */
+  proposed: ProposedTask | null;
+  /** The task's live state from the database (null for Create, or if it was deleted). */
+  current: Task | null;
+  reason: string | null;
+  source: string;
+  createdAtUtc: string;
+  decidedAtUtc: string | null;
+};
+
+export type FieldChange = { field: string; from: string | null; to: string | null };
+
+export type AuditEntry = {
+  id: number;
+  taskId: number;
+  taskTitle: string;
+  action: "Created" | "Updated" | "Deleted";
+  source: "User" | "AiProposal";
+  proposalId: number | null;
+  changes: FieldChange[];
+  timestampUtc: string;
 };
 
 // ---------- Errors ----------
@@ -134,6 +175,19 @@ export function sendChat(messages: ChatMessage[], signal?: AbortSignal): Promise
     body: JSON.stringify({ messages }),
     signal,
   });
+}
+
+export function listPendingProposals(signal?: AbortSignal): Promise<Proposal[]> {
+  return request<Proposal[]>("/api/proposals?state=Pending", { signal });
+}
+
+/** Sends an (empty) JSON body: the API requires JSON so a plain cross-site form can't approve. */
+export function decideProposal(id: number, decision: "approve" | "reject"): Promise<Proposal> {
+  return request<Proposal>(`/api/proposals/${id}/${decision}`, { method: "POST", body: "{}" });
+}
+
+export function listAudit(page: number, pageSize = 50, signal?: AbortSignal): Promise<Paged<AuditEntry>> {
+  return request<Paged<AuditEntry>>(`/api/audit?page=${page}&pageSize=${pageSize}`, { signal });
 }
 
 export function createTask(input: TaskInput): Promise<Task> {
